@@ -7,6 +7,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
 from src.retrieval.kb_lookup import get_description
+from src.llm.report_generator import (
+    build_report_prompt,
+    generate_report,
+)
 
 DATASETS = {
     "ciciot2023": {
@@ -22,30 +26,24 @@ DATASETS = {
 }
 
 
-def build_prompt(predicted_class, description, confidence):
-    return (
-        "You are helping a security analyst.\n"
-        f"A classifier looked at one network flow and predicted: {predicted_class} "
-        f"(model confidence: {confidence:.1%}).\n\n"
-        f"Description of this class from our knowledge base:\n{description}\n\n"
-        "Write a short threat report for the analyst in 3 to 4 sentences. "
-        "Use only the description above. Do not add facts,advice or recommendations that are not in it."
-    )
-
-
 def pick_examples(predictions, benign_label):
     correct_attack = benign = wrong = None
+
     with open(predictions, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            true, pred = row["true_label"], row["predicted_label"]
+            true = row["true_label"]
+            pred = row["predicted_label"]
+
             if correct_attack is None and true == pred and true != benign_label:
                 correct_attack = row
             elif benign is None and true == pred == benign_label:
                 benign = row
             elif wrong is None and true != pred:
                 wrong = row
+
             if correct_attack and benign and wrong:
                 break
+
     return [
         ("1_correct_attack", correct_attack),
         ("2_benign", benign),
@@ -55,47 +53,88 @@ def pick_examples(predictions, benign_label):
 
 def main(dataset):
     if dataset not in DATASETS:
-        sys.exit(f"Unknown dataset '{dataset}'. Use: {', '.join(DATASETS)}")
+        sys.exit(
+            f"Unknown dataset '{dataset}'. "
+            f"Use: {', '.join(DATASETS)}"
+        )
+
     cfg = DATASETS[dataset]
+    predictions = cfg["predictions"]
     out_dir = cfg["out_dir"]
+
+    if not predictions.exists():
+        sys.exit(f"Prediction file not found: {predictions}")
+
     out_dir.mkdir(parents=True, exist_ok=True)
 
     results = []
-    for name, row in pick_examples(cfg["predictions"], cfg["benign_label"]):
-        predicted = row["predicted_label"]
+
+    for name, row in pick_examples(
+        predictions, cfg["benign_label"]
+    ):
+        if row is None:
+            print(f"Skipping {name}: no matching example found.")
+            continue
+
+        true_label = row["true_label"]
+        predicted_label = row["predicted_label"]
         confidence = float(row["confidence"])
-        description = get_description(predicted, dataset)
-        prompt = build_prompt(predicted, description, confidence)
 
-        (out_dir / f"example_{name}_prompt.txt").write_text(prompt, encoding="utf-8")
+        # Retrieve the predicted class description from the KB.
+        kb_docs = get_description(predicted_label, dataset)
 
-        report_file = out_dir / f"example_{name}_report.txt"
-        report = ""
-        if report_file.exists():
-            report = report_file.read_text(encoding="utf-8").strip()
+        # Construct the prompt.
+        prompt = build_report_prompt(
+            predicted_label,
+            confidence,
+            kb_docs,
+        )
+
+        # Generate the report through the LLM interface.
+        report = generate_report(
+            true_label,
+            predicted_label,
+            confidence,
+            kb_docs,
+        )
+
+        # Save prompt and generated output separately.
+        (out_dir / f"example_{name}_prompt.txt").write_text(
+            prompt, encoding="utf-8"
+        )
+
+        (out_dir / f"example_{name}_generated_report.txt").write_text(
+            report, encoding="utf-8"
+        )
 
         results.append({
             "example": name,
-            # first column of the file, whatever it is called (only a label)
-            "row_id": next(iter(row.values())),
-            "true_label": row["true_label"],
-            "predicted_label": predicted,
+            "true_label": true_label,
+            "predicted_label": predicted_label,
             "confidence": confidence,
-            "description": description,
+            "description": kb_docs,
             "prompt": prompt,
             "report": report,
         })
 
         print("=" * 60)
-        print(f"EXAMPLE {name} ({dataset})")
-        print(f"true: {row['true_label']} | predicted: {predicted}")
-        print(prompt)
-        print("REPORT:", report if report else "(not saved yet)")
+        print(f"EXAMPLE: {name} ({dataset})")
+        print(f"True label: {true_label}")
+        print(f"Predicted label: {predicted_label}")
+        print(f"Confidence: {confidence:.1%}")
+        print("\nREPORT:")
+        print(report)
 
-    out = out_dir / "pipeline_demo_examples.json"
-    out.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print("\nSaved:", out)
+    output_file = out_dir / "pipeline_demo_examples.json"
+
+    output_file.write_text(
+        json.dumps(results, indent=2),
+        encoding="utf-8",
+    )
+
+    print("\nSaved:", output_file)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "ciciot2023")
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "ciciot2023"
+    main(dataset)

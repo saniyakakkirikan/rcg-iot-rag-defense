@@ -1,0 +1,3 @@
+﻿edgeiiotset: 13 of 15 first, 14 of 15 in top 3
+  WRONG: asked for Normal, got Backdoor (score 0.173)
+  WRONG: asked for Port_Scanning, got Vulnerability_scanner (score 0.584)

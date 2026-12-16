@@ -19,3 +19,5 @@ matplotlib
 seaborn
 pytest
 pyarrow
+sentence-transformers
+faiss-cpu

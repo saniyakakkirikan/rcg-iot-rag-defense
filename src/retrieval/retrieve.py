@@ -21,11 +21,14 @@ def _get_model():
 
 
 def _load(dataset):
-    """Read the KB file for a dataset and build its search index (once)."""
+    """Read the KB and paraphrase files for a dataset and build its search index (once)."""
     if dataset not in _cache:
-        path = KB_DIR / f"kb_{dataset}.jsonl"
-        with open(path, encoding="utf-8") as f:
-            docs = [json.loads(line) for line in f if line.strip()]
+        files = [KB_DIR / f"kb_{dataset}.jsonl"]
+        files += sorted(KB_DIR.glob(f"paraphrases_{dataset}_*.jsonl"))
+        docs = []
+        for path in files:
+            with open(path, encoding="utf-8-sig") as f:
+                docs += [json.loads(line) for line in f if line.strip()]
         vectors = _get_model().encode(
             [d["description"] for d in docs], normalize_embeddings=True
         ).astype("float32")

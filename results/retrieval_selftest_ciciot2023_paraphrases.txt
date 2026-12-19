@@ -1,0 +1,3 @@
+﻿ciciot2023: 32 of 34 first, 32 of 34 in top 3
+  WRONG: asked for DDoS-SynonymousIP_Flood, got DDoS-HTTP_Flood (score 0.7)
+  WRONG: asked for Mirai-greeth_flood, got Mirai-udpplain (score 0.59)

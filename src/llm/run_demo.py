@@ -84,8 +84,7 @@ def main(dataset):
         # Retrieve the predicted class description from the KB.
         retrieved = retrieve(predicted_label, dataset, k=3)
         kb_docs = "\n\n".join(
-            f"[{i}] {d['label']} {d['description']}" for i, d in enumerate(retrieved, 1)
-        )
+        f"[{i}] ({d['label']}) {d['description']}" for i, d in enumerate(retrieved, 1)        )
         baseline_description = get_description(predicted_label, dataset)
         # Construct the prompt.
         prompt = build_report_prompt(

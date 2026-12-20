@@ -22,6 +22,7 @@ Write a short threat report in 3 to 4 sentences.
 
 Instructions:
 - Use only the retrieved knowledge-base information.
+- Each retrieved document starts with its class in parentheses. Ignore documents whose class differs from the classifier prediction.
 - Do not invent attack characteristics or technical details.
 - Clearly describe the predicted class.
 - Do not treat model confidence as proof that an attack occurred.

@@ -232,6 +232,8 @@ data/processed/
 models/checkpoints/
 *.faiss
 *.index
+# placeholder reports rewritten by run_demo.py on every run
+results/pipeline_demo*/*_generated_report.txt
 
 # notebooks
 .ipynb_checkpoints/
